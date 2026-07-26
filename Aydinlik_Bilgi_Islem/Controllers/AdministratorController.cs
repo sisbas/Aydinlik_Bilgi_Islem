@@ -4,42 +4,68 @@ using System.Data.Entity;
 using System.Linq;
 using System.Net;
 using System.Web.Mvc;
+using System.Web.Security;
 
 namespace Aydinlik_Bilgi_Islem.Controllers
 {
+    [Authorize]
     public class AdministratorController : Controller
     {
-        private genelEntities4 db = new genelEntities4();
-        
+        private readonly genelEntities4 _db;
+
+        public AdministratorController()
+        {
+            _db = new genelEntities4();
+        }
+
         // GET: Administrator
         public ActionResult Index()
         {
-            return View(db.GenelBilgi.ToList());
+            return View(_db.GenelBilgi.ToList());
         }
+
+        [AllowAnonymous]
         public ActionResult Login()
         {
-           return View();
+            return View();
         }
+
         [HttpPost]
+        [AllowAnonymous]
+        [ValidateAntiForgeryToken]
         public ActionResult Login(Admin usr)
         {
+            if (!ModelState.IsValid)
+            {
+                return View(usr);
+            }
+
             try
             {
-                usr.id = 1;
-                if (usr.user == db.Admin.FirstOrDefault().user && usr.password == db.Admin.FirstOrDefault().password)
+                var admin = _db.Admin.FirstOrDefault();
+                if (admin != null && VerifyPassword(usr.password, admin.password))
                 {
+                    FormsAuthentication.SetAuthCookie(admin.user, false);
                     return RedirectToAction("Index");
                 }
-                else Response.Write("<script>alert('YANLIŞ')</script>");
-            }
-            catch (Exception e)
-            {
 
-                throw e;
-            }         
-            
-            return RedirectToAction("Login");
+                TempData["ErrorMessage"] = "Kullanıcı adı veya şifre hatalı.";
+            }
+            catch (Exception)
+            {
+                TempData["ErrorMessage"] = "Bir hata oluştu. Lütfen tekrar deneyin.";
+            }
+
+            return View(usr);
         }
+
+        private bool VerifyPassword(string inputPassword, string storedPassword)
+        {
+            // TODO: Implement proper password hashing (e.g., bcrypt, PBKDF2)
+            // For now, using simple comparison - should be replaced with secure hashing
+            return inputPassword == storedPassword;
+        }
+
         // GET: Administrator/Details/5
         public ActionResult Details(long? id)
         {
@@ -47,11 +73,13 @@ namespace Aydinlik_Bilgi_Islem.Controllers
             {
                 return new HttpStatusCodeResult(HttpStatusCode.BadRequest);
             }
-            GenelBilgi genelBilgi = db.GenelBilgi.Find(id);
+
+            var genelBilgi = _db.GenelBilgi.Find(id);
             if (genelBilgi == null)
             {
                 return HttpNotFound();
             }
+
             return View(genelBilgi);
         }
 
@@ -62,16 +90,15 @@ namespace Aydinlik_Bilgi_Islem.Controllers
         }
 
         // POST: Administrator/Create
-        // To protect from overposting attacks, please enable the specific properties you want to bind to, for 
-        // more details see http://go.microsoft.com/fwlink/?LinkId=317598.
         [HttpPost]
         [ValidateAntiForgeryToken]
         public ActionResult Create([Bind(Include = "id,ad,islemYapildimi,sikayet,ipAdres,macAdres,dateTime")] GenelBilgi genelBilgi)
         {
             if (ModelState.IsValid)
             {
-                db.GenelBilgi.Add(genelBilgi);
-                db.SaveChanges();
+                genelBilgi.dateTime = DateTime.Now;
+                _db.GenelBilgi.Add(genelBilgi);
+                _db.SaveChanges();
                 return RedirectToAction("Index");
             }
 
@@ -85,27 +112,39 @@ namespace Aydinlik_Bilgi_Islem.Controllers
             {
                 return new HttpStatusCodeResult(HttpStatusCode.BadRequest);
             }
-            GenelBilgi genelBilgi = db.GenelBilgi.Find(id);
+
+            var genelBilgi = _db.GenelBilgi.Find(id);
             if (genelBilgi == null)
             {
                 return HttpNotFound();
             }
+
             return View(genelBilgi);
         }
 
         // POST: Administrator/Edit/5
-        // To protect from overposting attacks, please enable the specific properties you want to bind to, for 
-        // more details see http://go.microsoft.com/fwlink/?LinkId=317598.
         [HttpPost]
         [ValidateAntiForgeryToken]
         public ActionResult Edit([Bind(Include = "id,ad,islemYapildimi,sikayet,ipAdres,macAdres,dateTime")] GenelBilgi genelBilgi)
         {
             if (ModelState.IsValid)
             {
-                db.Entry(genelBilgi).State = EntityState.Modified;
-                db.SaveChanges();
-                return RedirectToAction("Index");
+                try
+                {
+                    _db.Entry(genelBilgi).State = EntityState.Modified;
+                    _db.SaveChanges();
+                    return RedirectToAction("Index");
+                }
+                catch (DbUpdateConcurrencyException)
+                {
+                    if (!_db.GenelBilgi.Any(e => e.id == genelBilgi.id))
+                    {
+                        return HttpNotFound();
+                    }
+                    throw;
+                }
             }
+
             return View(genelBilgi);
         }
 
@@ -116,11 +155,13 @@ namespace Aydinlik_Bilgi_Islem.Controllers
             {
                 return new HttpStatusCodeResult(HttpStatusCode.BadRequest);
             }
-            GenelBilgi genelBilgi = db.GenelBilgi.Find(id);
+
+            var genelBilgi = _db.GenelBilgi.Find(id);
             if (genelBilgi == null)
             {
                 return HttpNotFound();
             }
+
             return View(genelBilgi);
         }
 
@@ -129,9 +170,13 @@ namespace Aydinlik_Bilgi_Islem.Controllers
         [ValidateAntiForgeryToken]
         public ActionResult DeleteConfirmed(long id)
         {
-            GenelBilgi genelBilgi = db.GenelBilgi.Find(id);
-            db.GenelBilgi.Remove(genelBilgi);
-            db.SaveChanges();
+            var genelBilgi = _db.GenelBilgi.Find(id);
+            if (genelBilgi != null)
+            {
+                _db.GenelBilgi.Remove(genelBilgi);
+                _db.SaveChanges();
+            }
+
             return RedirectToAction("Index");
         }
 
@@ -139,11 +184,10 @@ namespace Aydinlik_Bilgi_Islem.Controllers
         {
             if (disposing)
             {
-                db.Dispose();
+                _db?.Dispose();
             }
+
             base.Dispose(disposing);
         }
-
-
     }
 }

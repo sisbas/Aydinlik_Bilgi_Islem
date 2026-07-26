@@ -1,7 +1,3 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Web;
 using System.Web.Mvc;
 using System.Web.Routing;
 
@@ -15,11 +11,10 @@ namespace Aydinlik_Bilgi_Islem
 
             routes.MapRoute(
                 name: "Administrator",
-                url:"Administrator/{action}",
+                url: "Administrator/{action}",
                 defaults: new { controller = "Administrator", action = "Login", id = UrlParameter.Optional }
-                );
+            );
 
-            /////////////////////////////////////////////////////////////////////
             routes.MapRoute(
                 name: "Default",
                 url: "{controller}/{action}/{id}",

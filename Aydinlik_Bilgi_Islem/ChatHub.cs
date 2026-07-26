@@ -1,7 +1,6 @@
-﻿using System;
-using System.Web;
 using Microsoft.AspNet.SignalR;
-namespace SignalRChat
+
+namespace Aydinlik_Bilgi_Islem
 {
     public class ChatHub : Hub
     {

@@ -1,7 +1,9 @@
-﻿using Microsoft.Owin;
+using Microsoft.Owin;
 using Owin;
-[assembly: OwinStartup(typeof(SignalRChat.Startup))]
-namespace SignalRChat
+
+[assembly: OwinStartup(typeof(Aydinlik_Bilgi_Islem.Startup))]
+
+namespace Aydinlik_Bilgi_Islem
 {
     public class Startup
     {
