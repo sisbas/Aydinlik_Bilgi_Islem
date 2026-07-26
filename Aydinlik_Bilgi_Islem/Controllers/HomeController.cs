@@ -1,4 +1,4 @@
-﻿using Aydinlik_Bilgi_Islem.Models.db;
+using Aydinlik_Bilgi_Islem.Models.db;
 using System;
 using System.Diagnostics;
 using System.IO;
@@ -11,116 +11,95 @@ namespace Aydinlik_Bilgi_Islem.Controllers
 {
     public class HomeController : Controller
     {
-        
-        genelEntities4 ent = new genelEntities4();
+        private readonly genelEntities4 _ent;
+
+        public HomeController()
+        {
+            _ent = new genelEntities4();
+        }
+
         // GET: Home
         public ActionResult Index()
         {
             return View();
         }
+
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public ActionResult Index(GenelBilgi usr)
-        {   
-            usr.ipAdres = GetIp();
-            usr.macAdres = GetMac();
-            usr.dateTime = DateTime.Now;
-            ent.GenelBilgi.Add(usr);
-            ent.SaveChanges();            
-            // Find your Account Sid and Auth Token at twilio.com/user/account 
-            SendEmail();
+        {
+            if (!ModelState.IsValid)
+            {
+                return View(usr);
+            }
+
+            try
+            {
+                usr.ipAdres = GetIpAddress();
+                usr.macAdres = GetMacAddress();
+                usr.dateTime = DateTime.Now;
+                _ent.GenelBilgi.Add(usr);
+                _ent.SaveChanges();
+                SendEmail();
+            }
+            catch (Exception ex)
+            {
+                TempData["ErrorMessage"] = "Bir hata oluştu: " + ex.Message;
+                return View(usr);
+            }
+
             return RedirectToAction("Index", "Home");
         }
+
         [HttpPost]
         public ActionResult DataEdit()
         {
-            //ProcessStartInfo si = new ProcessStartInfo("cmd.exe");
-            //// Redirect both streams so we can write/read them.
-            //si.RedirectStandardInput = true;
-            //si.RedirectStandardOutput = true;
-            //si.UseShellExecute = false;
-            //si.CreateNoWindow = false;
-            //// Start the procses.
-            //Process p = Process.Start(si);            
-            //// Issue the dir command.
-            //p.StandardInput.WriteLine(@"dir c:");
-            //// Exit the application.
-            //p.StandardInput.WriteLine(@"exit");
-            //// Read all the output generated from it.
-            //string output = p.StandardOutput.ReadToEnd();
-            //Response.Write(output);
             return View();
         }
+
         private void SendEmail()
         {
-            MailMessage o = new MailMessage("sisemih@gmail.com", "sisbas@yahoo.com", "Aydinlik Bilgi Islem", "Bir şikayet mesajı ulaşmıştır \n" +GetIp()+ "\n"+GetMac());
-            NetworkCredential netCred = new NetworkCredential("sisemih@gmail.com", "Fifediojo179355.Asu");
-            SmtpClient smtpobj = new SmtpClient("smtp.gmail.com", 587);
-            smtpobj.EnableSsl = true;
-            smtpobj.Credentials = netCred;
-            smtpobj.Send(o);
+            var fromAddress = "sisemih@gmail.com";
+            var toAddress = "sisbas@yahoo.com";
+            const string subject = "Aydinlik Bilgi Islem";
+            var body = $"Bir şikayet mesajı ulaşmıştır\n{GetIpAddress()}\n{GetMacAddress()}";
+
+            using (var message = new MailMessage(fromAddress, toAddress, subject, body))
+            using (var smtpClient = new SmtpClient("smtp.gmail.com", 587))
+            {
+                smtpClient.EnableSsl = true;
+                smtpClient.Credentials = new NetworkCredential(fromAddress, "Fifediojo179355.Asu");
+                smtpClient.Send(message);
+            }
         }
-        private string GetIp()
+
+        private string GetIpAddress()
         {
-            string hostName = Dns.GetHostName(); // Retrive the Name of HOST            
-            string ipAdresi = Dns.GetHostByName(hostName).AddressList[0].ToString();
-            return ipAdresi;            
+            string hostName = Dns.GetHostName();
+            return Dns.GetHostByName(hostName).AddressList[0].ToString();
         }
-        private string GetMac()
+
+        private string GetMacAddress()
         {
             NetworkInterface[] nif = NetworkInterface.GetAllNetworkInterfaces();
-            String macAdresi = string.Empty;
             foreach (NetworkInterface adapter in nif)
             {
-                if (macAdresi == String.Empty)
+                IPInterfaceProperties ipproperties = adapter.GetIPProperties();
+                if (ipproperties.UnicastAddresses.Any(ip => ip.Address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork))
                 {
-                    IPInterfaceProperties ipproperties = adapter.GetIPProperties();
-                    macAdresi = adapter.GetPhysicalAddress().ToString();
+                    return adapter.GetPhysicalAddress().ToString();
                 }
             }
-            return macAdresi;
+            return string.Empty;
         }
-        static void TxtSave()
+
+        protected override void Dispose(bool disposing)
         {
-            try
+            if (disposing)
             {
-                string path = Environment.CurrentDirectory + @"\ConsoleApplication1.exe";
-                ProcessStartInfo start = new ProcessStartInfo();
-                StreamWriter outputFile = new StreamWriter(Environment.CurrentDirectory + @"\log.txt", false);
-                start.FileName = "cmd.exe"; // Specify exe name.
-                start.Arguments = "/c ipconfig -release";
-                start.UseShellExecute = false;
-                start.RedirectStandardOutput = true;
-                string line;
-                using (Process process = Process.Start(start))
-                {
-
-                    //
-                    // Read in all the text from the process with the StreamReader.
-                    //
-                    using (StreamReader reader = process.StandardOutput)
-                    {
-
-                        while ((line = reader.ReadLine()) != null)
-                        {
-                            outputFile.WriteLine(line);
-                        }
-                        outputFile.Dispose();
-                        outputFile.Close();
-
-                    }
-
-                }
-
+                _ent?.Dispose();
             }
-            catch (Exception e)
-            {
-                Environment.Exit(0);
-                throw e;
-
-            }
-
-
+            base.Dispose(disposing);
         }
-
     }
 }
